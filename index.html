@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>For You 🌷</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050505;
+      background-image: radial-gradient(circle at 50% 42%, #180912 0%, #0a0508 55%, #050505 100%);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-code {
+      font-family: 'Fira Code', monospace;
+    }
+
+    /* Subtle CRT / Vignette Atmosphere */
+    .vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 45%, rgba(0, 0, 0, 0.72) 100%);
+      z-index: 5;
+    }
+
+    /* Start Overlay Glow Button */
+    .glow-btn {
+      background: linear-gradient(135deg, #ff4d79 0%, #ff758f 50%, #e11d48 100%);
+      box-shadow:
+        0 0 24px rgba(255, 77, 121, 0.55),
+        0 0 60px rgba(225, 29, 72, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+    }
+
+    .glow-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow:
+        0 0 32px rgba(255, 77, 121, 0.75),
+        0 0 80px rgba(225, 29, 72, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .glow-btn:active {
+      transform: scale(0.97);
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+
+    .btn-ring::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 117, 143, 0.65);
+      animation: pulseRing 2.2s infinite ease-out;
+      pointer-events: none;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .cursor-blink {
+      display: inline-block;
+      width: 7px;
+      height: 1.05em;
+      background-color: #fb7185;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      animation: blink 0.9s infinite;
+      box-shadow: 0 0 8px rgba(251, 113, 133, 0.9);
+    }
+
+    /* Terminal glass container */
+    .terminal-box {
+      background: rgba(8, 6, 9, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 117, 143, 0.16);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Custom subtle scrollbar inside terminal if needed on tiny screens */
+    .terminal-scroll::-webkit-scrollbar {
+      width: 3px;
+    }
+    .terminal-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 117, 143, 0.25);
+      border-radius: 999px;
+    }
+
+    /* Gentle fade for overlay */
+    .overlay-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+    }
+  </style>
+</head>
+<body class="relative select-none">
+
+  <!--
+    ================================================================
+    🎵 AUDIO SETUP:
+    Place your music file in the SAME folder as this index.html
+    and name it: song.mp3
+    (Example: Lovesong.mp3 -> rename it to song.mp3)
+    ================================================================
+  -->
+  <audio id="bgMusic" loop preload="auto">
+    <source src="song.mp3" type="audio/mpeg" />
+  </audio>
+
+  <!-- Hidden file input so you can preview any local MP3 before uploading -->
+  <input id="localAudioPicker" type="file" accept="audio/*" class="hidden" />
+
+  <!-- Subtle Vignette -->
+  <div class="vignette"></div>
+
+  <!-- Top Controls (Hidden until started) -->
+  <div id="topControls" class="fixed top-4 left-4 right-4 z-30 flex items-center justify-between opacity-0 pointer-events-none transition-opacity duration-700">
+    <!-- Replay Button (Top-Left, revealed when animation completes) -->
+    <button
+      id="replayBtn"
+      class="opacity-0 pointer-events-none transition-all duration-500 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-rose-300/20 text-rose-100/90 text-xs sm:text-sm backdrop-blur-md cursor-pointer"
+      title="Replay animation"
+    >
+      <span>إعادة التشغيل</span>
+      <span class="text-sm leading-none">↻</span>
+    </button>
+
+    <!-- Right Controls: Mute/Unmute + Subtle Test MP3 Button if song.mp3 missing -->
+    <div class="flex items-center gap-2">
+      <button
+        id="pickAudioBtn"
+        class="hidden items-center gap-1.5 px-3 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-rose-300/20 text-rose-200/80 text-xs backdrop-blur-md cursor-pointer"
+        title="Test with a local audio file"
+      >
+        <span>اختيار أغنية</span>
+        <span>🎵</span>
+      </button>
+
+      <button
+        id="muteBtn"
+        class="flex items-center justify-center w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 border border-rose-300/20 text-rose-100 backdrop-blur-md transition cursor-pointer"
+        aria-label="Toggle mute"
+        title="Mute / Unmute"
+      >
+        <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="iconSoundOff" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Responsive Stage -->
+  <main class="relative z-10 w-full h-full flex flex-col justify-between items-center">
+    <!-- ASCII / Pixel Bouquet Canvas -->
+    <div class="relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+      <canvas id="scene" class="block w-full h-full"></canvas>
+
+      <!-- Subtle Watermark -->
+      <div class="pointer-events-none absolute left-4 bottom-2 sm:left-6 sm:bottom-3 font-code text-[10px] sm:text-xs tracking-wider text-rose-200/35">
+        tulips.dev
+      </div>
+    </div>
+
+    <!-- Live Coding / Poetic Typing Terminal -->
+    <section class="w-full px-3 pb-3 sm:px-6 sm:pb-5 max-w-2xl z-20">
+      <div class="terminal-box rounded-xl overflow-hidden">
+        <!-- Minimalist Terminal Header -->
+        <div class="flex items-center justify-between px-3 py-1.5 border-b border-white/5 bg-white/[0.02]">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500/70"></span>
+            <span class="w-2 h-2 rounded-full bg-amber-400/60"></span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400/60"></span>
+            <span class="ml-2 font-code text-[10px] text-neutral-400">bouquet.js</span>
+          </div>
+          <span id="statusText" class="font-code text-[10px] text-rose-300/70">idle</span>
+        </div>
+
+        <!-- Live Code Output -->
+        <div id="codeBox" class="terminal-scroll font-code text-[11px] sm:text-[12.5px] leading-relaxed px-3 py-2.5 h-[126px] sm:h-[146px] overflow-y-auto text-neutral-300">
+          <!-- Typed lines injected dynamically -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Start Screen Overlay (Required for Browser Audio Autoplay) -->
+  <div id="startOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center bg-[#050505]/95 backdrop-blur-sm transition-all duration-700">
+    <div class="mb-6 flex flex-col items-center gap-2">
+      <div class="text-4xl sm:text-5xl animate-bounce" style="animation-duration: 2.6s;">🌷</div>
+      <h1 class="text-lg sm:text-xl font-medium tracking-wide text-rose-100/90">
+        A small gift for you
+      </h1>
+      <p class="font-code text-xs text-rose-300/60">
+        // turn your sound on
+      </p>
+    </div>
+
+    <div class="relative btn-ring">
+      <button
+        id="startBtn"
+        class="glow-btn relative px-8 py-3.5 rounded-full text-white font-semibold text-base sm:text-lg tracking-wide cursor-pointer"
+      >
+        اضغط هنا 🌷
+      </button>
+    </div>
+  </div>
+
+  <!-- Discreet Toast Notification (no alert() used) -->
+  <div
+    id="toast"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-rose-950/90 border border-rose-400/30 text-rose-100 text-xs font-medium backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap"
+  ></div>
+
+  <script>
+    /**
+     * Interactive ASCII/Pixel Art Tulip Bouquet Animation
+     * - Single-file HTML/CSS/JS
+     * - Bottom-up progressive blooming synced with live code typing
+     * - Gentle swaying motion & floating glowing petals/sparkles
+     * - Graceful song.mp3 audio handling with local file fallback option
+     */
+
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const startOverlay = document.getElementById('startOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const topControls = document.getElementById('topControls');
+    const replayBtn = document.getElementById('replayBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const iconSoundOn = document.getElementById('iconSoundOn');
+    const iconSoundOff = document.getElementById('iconSoundOff');
+    const pickAudioBtn = document.getElementById('pickAudioBtn');
+    const localAudioPicker = document.getElementById('localAudioPicker');
+    const bgMusic = document.getElementById('bgMusic');
+    const codeBox = document.getElementById('codeBox');
+    const statusText = document.getElementById('statusText');
+    const toast = document.getElementById('toast');
+
+    // Animation state
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let width = 0;
+    let height = 0;
+    let started = false;
+    let completed = false;
+    let startTime = 0;
+    let animFrameId = null;
+
+    // Duration of the blooming build-up (ms)
+    const BUILD_DURATION = 11500;
+
+    // Scene particles generated from mathematical bouquet geometry
+    let cells = [];
+    let sparkles = [];
+    let petals = [];
+
+    // Poetic live-typing code lines
+    const codeLines = [
+      { num: 1, text: "const bouquet = createTulips(7);", color: "#f9a8d4" },
+      { num: 2, text: "const palette = ['rose', 'blush', 'coral', 'gold'];", color: "#fde68a" },
+      { num: 3, text: "bouquet.growStems({ height: 'tall', sway: true });", color: "#86efac" },
+      { num: 4, text: "bouquet.bloom({ color: 'rose', glow: 0.95 });", color: "#fb7185" },
+      { num: 5, text: "atmosphere.spawnSparkles({ drift: 'gentle' });", color: "#c4b5fd" },
+      { num: 6, text: "sound.play('song.mp3', { loop: true });", color: "#7dd3fc" },
+      { num: 7, text: "// For someone truly special... 🌷", color: "#fda4af" }
+    ];
+
+    let typingState = {
+      lineIndex: 0,
+      charIndex: 0,
+      lastTick: 0,
+      active: false,
+      done: false
+    };
+
+    // Utility functions
+    function rand(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function showToast(msg, ms = 3200) {
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        toast.style.opacity = '0';
+      }, ms);
+    }
+
+    /**
+     * Generates the ASCII/Pixel Art tulip bouquet geometry
+     * Normalized coordinates centered around (0, 0) where y increases downward.
+     */
+    function buildBouquet() {
+      cells = [];
+      sparkles = [];
+      petals = [];
+
+      const glyphStem = ['#', '|', '/', '\\', '+', ':'];
+      const glyphLeaf = ['#', '%', '+', '*', '~', ':'];
+      const glyphPetal = ['@', '#', '*', '+', 'o', '.', '~'];
+      const glyphRibbon = ['=', '#', '*', '~', ':'];
+
+      // 7 Tulips arranged in a lush rounded bouquet
+      const tulipConfigs = [
+        { tx: 0.00, ty: -0.58, scale: 1.08, tilt: 0.00, hue: 'rose',  baseX: 0.00 },
+        { tx: -0.22, ty: -0.46, scale: 0.96, tilt: -0.28, hue: 'pink', baseX: -0.02 },
+        { tx: 0.22, ty: -0.46, scale: 0.96, tilt: 0.28,  hue: 'coral', baseX: 0.02 },
+        { tx: -0.41, ty: -0.26, scale: 0.88, tilt: -0.52, hue: 'deep', baseX: -0.04 },
+        { tx: 0.41, ty: -0.26, scale: 0.88, tilt: 0.52,  hue: 'pink', baseX: 0.04 },
+        { tx: -0.14, ty: -0.28, scale: 0.90, tilt: -0.14, hue: 'coral', baseX: -0.01 },
+        { tx: 0.14, ty: -0.28, scale: 0.90, tilt: 0.14,  hue: 'rose', baseX: 0.01 }
+      ];
+
+      const petalPalettes = {
+        rose:  ['#9f1239', '#e11d48', '#fb7185', '#fda4af', '#ffe4e6'],
+        pink:  ['#9d174d', '#db2777', '#f472b6', '#f9a8d4', '#fce7f3'],
+        coral: ['#9a3412', '#e11d48', '#fb7185', '#fdba74', '#ffedd5'],
+        deep:  ['#881337', '#be123c', '#f43f5e', '#fb7185', '#fecdd3']
+      };
+
+      const stemColors = ['#14532d', '#15803d', '#22c55e', '#4ade80', '#86efac'];
+      const ribbonColors = ['#78350f', '#b45309', '#f59e0b', '#fcd34d', '#fef3c7'];
+
+      const wrapY = 0.28; // Ribbon knot Y position
+
+      // 1. Build curved stems from bottom up to each tulip base
+      tulipConfigs.forEach((t, idx) => {
+        const bottomX = t.baseX * 1.9 + rand(-0.02, 0.02);
+        const bottomY = 0.62 + Math.abs(idx % 3 - 1) * 0.03;
+        const steps = 42;
+        for (let i = 0; i <= steps; i++) {
+          const s = i / steps;
+          // Quadratic Bezier curve through ribbon knot
+          const ctrlX = (bottomX + t.tx) * 0.22;
+          const ctrlY = wrapY;
+          const x = (1 - s) * (1 - s) * bottomX + 2 * (1 - s) * s * ctrlX + s * s * t.tx;
+          const y = (1 - s) * (1 - s) * bottomY + 2 * (1 - s) * s * ctrlY + s * s * (t.ty + 0.14 * t.scale);
+
+          for (let w = -1; w <= 1; w++) {
+            const ox = w * 0.008;
+            const c = stemColors[Math.min(stemColors.length - 1, Math.floor((s * 0.6 + (w + 1) * 0.2) * stemColors.length))];
+            cells.push({
+              x: x + ox,
+              y,
+              char: glyphStem[Math.floor(rand(0, glyphStem.length))],
+              color: c,
+              glow: 'rgba(74, 222, 128, 0.35)',
+              size: rand(0.9, 1.1),
+              layer: 0,
+              order: 0
+            });
+          }
+        }
+      });
+
+      // 2. Build lush tulip leaves fanning out from the ribbon area
+      const leaves = [
+        { ox: -0.05, oy: 0.24, angle: -0.88, len: 0.66, wid: 0.11 },
+        { ox: 0.05,  oy: 0.24, angle: 0.88,  len: 0.66, wid: 0.11 },
+        { ox: -0.03, oy: 0.26, angle: -0.45, len: 0.62, wid: 0.10 },
+        { ox: 0.03,  oy: 0.26, angle: 0.45,  len: 0.62, wid: 0.10 },
+        { ox: -0.02, oy: 0.22, angle: -1.18, len: 0.48, wid: 0.09 },
+        { ox: 0.02,  oy: 0.22, angle: 1.18,  len: 0.48, wid: 0.09 }
+      ];
+
+      leaves.forEach((leaf) => {
+        const rows = 26;
+        for (let r = 0; r <= rows; r++) {
+          const s = r / rows;
+          const halfW = Math.sin(s * Math.PI) * leaf.wid;
+          const cols = Math.max(2, Math.floor(halfW * 95));
+          for (let c = -cols; c <= cols; c++) {
+            const u = c / cols;
+            const lx = u * halfW;
+            const ly = -s * leaf.len;
+            // Subtle curve
+            const curve = Math.pow(s, 1.8) * 0.07 * Math.sign(leaf.angle);
+            const cosA = Math.cos(leaf.angle);
+            const sinA = Math.sin(leaf.angle);
+            const rx = (lx + curve) * cosA - ly * sinA + leaf.ox;
+            const ry = (lx + curve) * sinA + ly * cosA + leaf.oy;
+
+            const shade = clamp(0.15 + s * 0.65 + (1 - Math.abs(u)) * 0.22, 0, 0.99);
+            const color = stemColors[Math.floor(shade * stemColors.length)];
+            cells.push({
+              x: rx,
+              y: ry,
+              char: glyphLeaf[Math.floor(rand(0, glyphLeaf.length))],
+              color,
+              glow: 'rgba(52, 211, 153, 0.30)',
+              size: rand(0.85, 1.08),
+              layer: 1,
+              order: 0
+            });
+          }
+        }
+      });
+
+      // 3. Build glowing tulip flower heads (cupped 3-petal silhouette)
+      tulipConfigs.forEach((t) => {
+        const pal = petalPalettes[t.hue];
+        const rows = 24;
+        const cosT = Math.cos(t.tilt);
+        const sinT = Math.sin(t.tilt);
+
+        for (let r = 0; r <= rows; r++) {
+          const s = r / rows; // 0 = base of cup, 1 = top tips
+          // Tulip cup profile: widens nicely then gently closes with scalloped top
+          const cupWidth = Math.pow(Math.sin(Math.min(1, s * 1.15) * Math.PI * 0.68), 0.72) * 0.145 * t.scale;
+          const cols = Math.max(2, Math.floor(cupWidth * 130));
+
+          for (let c = -cols; c <= cols; c++) {
+            const u = c / cols; // -1 to 1
+            // Create 3 subtle petal peaks along the top
+            const petalWave = (Math.cos(u * Math.PI * 1.5) * 0.5 + 0.5) * 0.055 * Math.pow(s, 2.2);
+            const edgeFade = 1 - Math.pow(Math.abs(u), 3.4);
+            if (s > 0.88 + petalWave * 4.5 && Math.random() > edgeFade) continue;
+
+            const lx = u * cupWidth;
+            const ly = (0.14 - s * 0.27 - petalWave) * t.scale;
+            const rx = lx * cosT - ly * sinT + t.tx;
+            const ry = lx * sinT + ly * cosT + t.ty;
+
+            // Color shading: deeper at base, glowing bright pink/cream at tips
+            const highlight = Math.pow(s, 0.85) * 0.72 + (1 - Math.abs(u)) * 0.25 + rand(-0.06, 0.06);
+            const palIdx = clamp(Math.floor(highlight * pal.length), 0, pal.length - 1);
+            const isEdge = Math.abs(u) > 0.82 || s > 0.90;
+
+            cells.push({
+              x: rx,
+              y: ry,
+              char: isEdge ? glyphPetal[Math.floor(rand(3, glyphPetal.length))] : glyphPetal[Math.floor(rand(0, 4))],
+              color: pal[palIdx],
+              glow: palIdx >= 3 ? 'rgba(253, 164, 175, 0.7)' : 'rgba(244, 63, 94, 0.45)',
+              size: rand(0.92, 1.15),
+              layer: 2,
+              order: 0
+            });
+          }
+        }
+      });
+
+      // 4. Build soft cream/gold ribbon bow at the waist
+      for (let i = -24; i <= 24; i++) {
+        const u = i / 24;
+        // Horizontal wrap band
+        for (let h = -2; h <= 2; h++) {
+          const x = u * 0.145;
+          const y = wrapY + h * 0.012 + Math.sin(u * Math.PI) * 0.008;
+          const c = ribbonColors[clamp(Math.floor((0.55 - Math.abs(u) * 0.4 + (h + 2) * 0.08) * ribbonColors.length), 0, ribbonColors.length - 1)];
+          cells.push({
+            x,
+            y,
+            char: glyphRibbon[Math.floor(rand(0, glyphRibbon.length))],
+            color: c,
+            glow: 'rgba(252, 211, 77, 0.45)',
+            size: 1.0,
+            layer: 3,
+            order: 0
+          });
+        }
+      }
+
+      // Bow loops (left & right)
+      [-1, 1].forEach((dir) => {
+        for (let a = 0; a < 42; a++) {
+          const t = (a / 42) * Math.PI * 2;
+          const x = dir * (0.095 + Math.cos(t) * 0.075);
+          const y = wrapY + 0.005 + Math.sin(t) * 0.036;
+          cells.push({
+            x,
+            y,
+            char: Math.random() > 0.4 ? '*' : '#',
+            color: ribbonColors[Math.random() > 0.45 ? 3 : 4],
+            glow: 'rgba(254, 243, 199, 0.55)',
+            size: 0.95,
+            layer: 3,
+            order: 0
+          });
+        }
+        // Ribbon tails
+        for (let s = 0; s < 22; s++) {
+          const p = s / 22;
+          const x = dir * (0.035 + p * 0.095 + Math.sin(p * 4) * 0.015);
+          const y = wrapY + 0.03 + p * 0.20;
+          cells.push({
+            x,
+            y,
+            char: '=',
+            color: ribbonColors[p > 0.7 ? 2 : 3],
+            glow: 'rgba(252, 211, 77, 0.35)',
+            size: 0.95,
+            layer: 3,
+            order: 0
+          });
+        }
+      });
+
+      // Compute normalized bottom-to-top reveal order so stems grow first, then leaves, then blooming heads
+      cells.forEach((cell) => {
+        const heightNorm = clamp((0.66 - cell.y) / 1.38, 0, 1); // 0 bottom -> 1 top
+        cell.order = clamp(heightNorm * 0.88 + rand(-0.07, 0.07), 0, 1);
+      });
+
+      // 5. Background floating sparkles
+      for (let i = 0; i < 48; i++) {
+        sparkles.push({
+          x: rand(-0.95, 0.95),
+          y: rand(-0.85, 0.75),
+          speed: rand(0.015, 0.045),
+          phase: rand(0, Math.PI * 2),
+          char: ['.', '·', '*', '+'][Math.floor(rand(0, 4))],
+          color: Math.random() > 0.35 ? '#fda4af' : '#fde68a',
+          alpha: rand(0.2, 0.75)
+        });
+      }
+
+      // 6. Drifting glowing petals (shown once bouquet starts blooming)
+      for (let i = 0; i < 16; i++) {
+        petals.push({
+          x: rand(-0.9, 0.9),
+          y: rand(-0.85, 0.75),
+          vx: rand(-0.025, 0.025),
+          vy: rand(0.025, 0.065),
+          sway: rand(1.2, 2.8),
+          phase: rand(0, Math.PI * 2),
+          char: Math.random() > 0.5 ? '✦' : '·',
+          color: Math.random() > 0.5 ? '#fb7185' : '#f9a8d4'
+        });
+      }
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function updateTyping(now) {
+      if (!typingState.active || typingState.done) return;
+
+      const delay = 36;
+      if (now - typingState.lastTick < delay) return;
+      typingState.lastTick = now;
+
+      const currentLine = codeLines[typingState.lineIndex];
+      if (!currentLine) {
+        typingState.done = true;
+        statusText.textContent = 'bloomed 🌷';
+        return;
+      }
+
+      typingState.charIndex++;
+      if (typingState.charIndex > currentLine.text.length) {
+        typingState.lineIndex++;
+        typingState.charIndex = 0;
+        typingState.lastTick = now + 260; // natural pause between lines
+      }
+
+      renderCodeBox();
+    }
+
+    function renderCodeBox() {
+      let html = '';
+      for (let i = 0; i < codeLines.length; i++) {
+        if (i > typingState.lineIndex) break;
+        const line = codeLines[i];
+        const isCurrent = i === typingState.lineIndex && !typingState.done;
+        const visibleText = isCurrent ? line.text.slice(0, typingState.charIndex) : line.text;
+        const cursor = isCurrent ? '<span class="cursor-blink"></span>' : '';
+
+        html += `
+          <div class="flex items-start gap-2.5 whitespace-pre-wrap break-words">
+            <span class="w-4 text-right text-neutral-600 select-none shrink-0">${line.num}</span>
+            <span style="color:${line.color}">${escapeHtml(visibleText)}${cursor}</span>
+          </div>
+        `;
+      }
+      if (typingState.done) {
+        html += `
+          <div class="flex items-start gap-2.5">
+            <span class="w-4 text-right text-neutral-600 select-none shrink-0">${codeLines.length + 1}</span>
+            <span class="text-rose-200/80"><span class="cursor-blink"></span></span>
+          </div>
+        `;
+      }
+      codeBox.innerHTML = html;
+      codeBox.scrollTop = codeBox.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function render(now) {
+      ctx.clearRect(0, 0, width, height);
+
+      const elapsed = started ? now - startTime : 0;
+      const progress = started ? clamp(elapsed / BUILD_DURATION, 0, 1) : 0;
+      const tSec = now * 0.001;
+
+      // Scale bouquet nicely for both portrait phones and desktop monitors
+      const scale = Math.min(width * 0.68, height * 0.66);
+      const centerX = width * 0.5;
+      const centerY = height * 0.52;
+      const fontSize = Math.max(8, Math.min(13.5, scale * 0.032));
+
+      // Ambient soft pink glow behind bouquet
+      if (started) {
+        const glowAlpha = clamp(progress * 0.28, 0, 0.28);
+        const rad = ctx.createRadialGradient(centerX, centerY - scale * 0.2, 8, centerX, centerY - scale * 0.15, scale * 0.85);
+        rad.addColorStop(0, `rgba(244, 63, 94, ${glowAlpha})`);
+        rad.addColorStop(0.55, `rgba(219, 39, 119, ${glowAlpha * 0.35})`);
+        rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Draw gentle floating background sparkles
+      sparkles.forEach((sp) => {
+        const sx = centerX + sp.x * (width * 0.48) + Math.sin(tSec * 0.8 + sp.phase) * 10;
+        const sy = centerY + sp.y * (height * 0.48) - ((tSec * sp.speed * 60) % 24);
+        const twinkle = 0.45 + 0.55 * Math.sin(tSec * 2.2 + sp.phase);
+        ctx.globalAlpha = sp.alpha * twinkle * (started ? 1 : 0.4);
+        ctx.fillStyle = sp.color;
+        ctx.font = `${Math.max(9, fontSize * 0.9)}px "Fira Code", monospace`;
+        ctx.fillText(sp.char, sx, sy);
+      });
+
+      // Draw drifting petals once bouquet blooms past 45%
+      if (started && progress > 0.45) {
+        const petalFade = clamp((progress - 0.45) / 0.35, 0, 1);
+        petals.forEach((p) => {
+          p.y += p.vy * 0.008;
+          p.x += p.vx * 0.005 + Math.sin(tSec * p.sway + p.phase) * 0.0008;
+          if (p.y > 0.9) {
+            p.y = -0.9;
+            p.x = rand(-0.9, 0.9);
+          }
+          ctx.globalAlpha = 0.65 * petalFade;
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.font = `${Math.max(10, fontSize * 1.1)}px "Fira Code", monospace`;
+          ctx.fillText(p.char, centerX + p.x * (width * 0.5), centerY + p.y * (height * 0.5));
+        });
+        ctx.shadowBlur = 0;
+      }
+
+      // Draw ASCII / Pixel Tulip Bouquet
+      if (started) {
+        for (let i = 0; i < cells.length; i++) {
+          const cell = cells[i];
+          if (progress < cell.order) continue;
+
+          const localFade = clamp((progress - cell.order) / 0.14, 0, 1);
+          // Gentle swaying increases toward the top of the bouquet
+          const heightWeight = clamp((0.6 - cell.y) / 1.2, 0, 1);
+          const swayX = Math.sin(tSec * 1.35 + heightWeight * 1.8) * (scale * 0.022 * heightWeight);
+          const floatY = Math.cos(tSec * 1.1) * (scale * 0.008);
+
+          const px = centerX + cell.x * scale + swayX;
+          const py = centerY + cell.y * scale + floatY;
+
+          ctx.globalAlpha = localFade;
+          ctx.fillStyle = cell.color;
+          ctx.shadowColor = cell.glow;
+          ctx.shadowBlur = localFade > 0.6 ? 6 : 12;
+          ctx.font = `600 ${Math.round(fontSize * cell.size)}px "Fira Code", monospace`;
+          ctx.fillText(cell.char, px, py);
+        }
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+
+        updateTyping(now);
+
+        // Reveal Replay button when complete
+        if (progress >= 1 && !completed) {
+          completed = true;
+          replayBtn.classList.remove('opacity-0', 'pointer-events-none');
+        }
+      }
+
+      animFrameId = requestAnimationFrame(render);
+    }
+
+    function attemptPlayAudio() {
+      bgMusic.volume = 0.75;
+      const playPromise = bgMusic.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            pickAudioBtn.classList.add('hidden');
+            pickAudioBtn.classList.remove('flex');
+          })
+          .catch(() => {
+            // Gracefully handle missing song.mp3 or blocked autoplay without crashing
+            pickAudioBtn.classList.remove('hidden');
+            pickAudioBtn.classList.add('flex');
+            showToast('حط ملف song.mp3 جنب الصفحة أو اختار أغنية للتجربة 🎵');
+          });
+      }
+    }
+
+    function startExperience() {
+      started = true;
+      completed = false;
+      startTime = performance.now();
+
+      // Hide start overlay & show controls
+      startOverlay.classList.add('overlay-hidden');
+      topControls.classList.remove('opacity-0', 'pointer-events-none');
+      replayBtn.classList.add('opacity-0', 'pointer-events-none');
+
+      // Reset live typing
+      typingState = {
+        lineIndex: 0,
+        charIndex: 0,
+        lastTick: performance.now() + 250,
+        active: true,
+        done: false
+      };
+      statusText.textContent = 'blooming...';
+      codeBox.innerHTML = '';
+
+      // Trigger music playback
+      attemptPlayAudio();
+    }
+
+    function replayExperience() {
+      completed = false;
+      startTime = performance.now();
+      replayBtn.classList.add('opacity-0', 'pointer-events-none');
+
+      typingState = {
+        lineIndex: 0,
+        charIndex: 0,
+        lastTick: performance.now() + 200,
+        active: true,
+        done: false
+      };
+      statusText.textContent = 'blooming...';
+      codeBox.innerHTML = '';
+
+      if (!bgMusic.paused) {
+        bgMusic.currentTime = 0;
+      } else {
+        attemptPlayAudio();
+      }
+    }
+
+    // Event Listeners
+    startBtn.addEventListener('click', startExperience);
+    replayBtn.addEventListener('click', replayExperience);
+
+    muteBtn.addEventListener('click', () => {
+      bgMusic.muted = !bgMusic.muted;
+      iconSoundOn.classList.toggle('hidden', bgMusic.muted);
+      iconSoundOff.classList.toggle('hidden', !bgMusic.muted);
+    });
+
+    pickAudioBtn.addEventListener('click', () => {
+      localAudioPicker.click();
+    });
+
+    localAudioPicker.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      bgMusic.src = url;
+      bgMusic.play().then(() => {
+        pickAudioBtn.classList.add('hidden');
+        pickAudioBtn.classList.remove('flex');
+        showToast('الأغنية اشتغلت تمام 🎶');
+      }).catch(() => {});
+    });
+
+    bgMusic.addEventListener('error', () => {
+      if (started) {
+        pickAudioBtn.classList.remove('hidden');
+        pickAudioBtn.classList.add('flex');
+      }
+    });
+
+    window.addEventListener('resize', resize);
+
+    window.onload = function () {
+      resize();
+      buildBouquet();
+      animFrameId = requestAnimationFrame(render);
+    };
+  </script>
+</body>
+</html>
